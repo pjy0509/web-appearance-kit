@@ -625,7 +625,7 @@
         <p class="tagline">
             Resolves the user's light / dark appearance from <code>prefers-color-scheme</code>, sees through
             Samsung Internet's forced dark mode, and reports every change through one <code>subscribe</code>.
-            Nothing is read at import, so it is safe under server-side rendering.
+            Importing it during server-side rendering does not throw; <code>value</code> is <code>"unknown"</code> there.
         </p>
         <div class="install"><span>$</span> npm install web-appearance-kit</div>
     </header>
@@ -733,10 +733,7 @@ type AppearanceUnsubscribe = () =&gt; void;</code></pre>
             return null;
         });
 
-    load('./dist/appearance-kit.umd.min.js')
-        .catch(function () {
-            return load('https://unpkg.com/web-appearance-kit@0.0.1/dist/appearance-kit.umd.min.js');
-        })
+    load('https://unpkg.com/web-appearance-kit@0.0.1/dist/appearance-kit.umd.min.js')
         .catch(function () {
             return load('https://cdn.jsdelivr.net/npm/web-appearance-kit@0.0.1/dist/appearance-kit.umd.min.js');
         })

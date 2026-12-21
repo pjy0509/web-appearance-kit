@@ -6,10 +6,11 @@
 
 # web-appearance-kit
 
-A tiny TypeScript color-scheme detector — resolves the user's **light / dark**
-appearance from `prefers-color-scheme`, sees through **Samsung Internet's forced dark
-mode** (which recolours pages without touching the media query), and notifies
-subscribers on every change.
+A TypeScript library that detects the user's light or dark appearance, in every browser from IE 9 up.
+
+- Detects light and dark from `prefers-color-scheme`.
+- Detects Samsung Internet's forced dark mode, which `prefers-color-scheme` does not show.
+- Calls subscribers on every change.
 
 ```bash
 npm install web-appearance-kit
@@ -17,16 +18,19 @@ npm install web-appearance-kit
 
 ## API at a glance
 
-`AppearanceKit` is a singleton.
-
 | Member | Type | Description |
 | --- | --- | --- |
-| `AppearanceKit.version` | `string` | The installed package version |
-| `AppearanceKit.supported` | `boolean` | Whether the appearance can be determined here (`value` is not `'unknown'`) |
-| `AppearanceKit.value` | `Appearances` | The current appearance — `'light'`, `'dark'`, or `'unknown'` |
-| `AppearanceKit.subscribe(callback)` | `AppearanceUnsubscribe` | Calls `callback` now with the current appearance, then on every change |
+| `AppearanceKit.version` | `string` | Installed package version |
+| `AppearanceKit.supported` | `boolean` | Whether the appearance can be detected now (`value` is not `'unknown'`) |
+| `AppearanceKit.value` | `Appearances` | Current appearance: `'light'`, `'dark'` or `'unknown'` |
+| `AppearanceKit.subscribe(callback)` | `AppearanceUnsubscribe` | Call `callback` with the current appearance now · then on every change |
 
-`Appearances` is the string union `'unknown' | 'light' | 'dark'`.
+| Type | Definition |
+| --- | --- |
+| `Appearances` | `'unknown' \| 'light' \| 'dark'` |
+| `AppearanceSubscriber` | `(appearance: Appearances) => void` |
+| `AppearanceUnsubscribe` | `() => void` · unsubscribe |
+| `AppearanceKitInstance` | Type of `AppearanceKit` |
 
 ---
 
@@ -45,17 +49,13 @@ const unsubscribe = AppearanceKit.subscribe((appearance) => {
 
 ## CommonJS
 
-The bundle is built with `exports: "named"`, so the singleton lives under `.default`:
-
 ```js
 const { default: AppearanceKit } = require('web-appearance-kit')
 
-console.log(AppearanceKit.value) // "unknown" under Node — there is no screen to ask
+console.log(AppearanceKit.value) // "unknown" in Node
 ```
 
 ## UMD (browser `<script>`)
-
-The global `AppearanceKit` is a namespace object; the singleton is `AppearanceKit.default`.
 
 ```html
 <script src="https://unpkg.com/web-appearance-kit/dist/appearance-kit.umd.min.js"></script>
@@ -69,10 +69,6 @@ The global `AppearanceKit` is a namespace object; the singleton is `AppearanceKi
 ```
 
 ## TypeScript
-
-The value type is exported as `Appearances`, the instance shape as `AppearanceKitInstance`,
-and `subscribe`'s callback and return types as `AppearanceSubscriber` and
-`AppearanceUnsubscribe`.
 
 ```ts
 import AppearanceKit, {
@@ -92,65 +88,55 @@ const off: AppearanceUnsubscribe = AppearanceKit.subscribe(onChange)
 
 ## Observing changes
 
-`subscribe` watches the appearance and calls your callback whenever it changes. It
-returns an **unsubscribe** function — call it to stop.
-
 ```js
 import AppearanceKit from 'web-appearance-kit'
 
-// Fires once immediately with the current appearance, then again on every change.
 const unsubscribe = AppearanceKit.subscribe((appearance) => {
-  console.log('appearance is now', appearance)
+  console.log('appearance is now', appearance) // now, then on every change
 })
 
-// Stop listening
-unsubscribe()
+unsubscribe() // unsubscribe
 ```
 
-In CommonJS / UMD the method lives on the singleton:
-`require('web-appearance-kit').default.subscribe(...)` /
-`window.AppearanceKit.default.subscribe(...)`.
-
-### How it stays in sync
-
-- The callback is invoked **once on subscribe**, synchronously, with the current
-  appearance, then on every change. Repeated identical values are de-duplicated.
-- All subscriptions share **one** `change` listener on the
-  `(prefers-color-scheme: dark)` media query, attached with the first subscriber and
-  released with the last. Where `MediaQueryList` is not an `EventTarget` (Safari < 14,
-  IE 10–11) [web-event-kit](https://github.com/pjy0509/web-event-kit) falls back to the
-  legacy `addListener` / `removeListener` pair.
-- **Samsung Internet's forced dark mode fires no event**, so while anyone is subscribed
-  there the engine is also polled every **2 seconds**.
-- An exception thrown by one callback does not stop the others — it is re-thrown
-  asynchronously so it still surfaces in the console.
-
----
+- The callback is called synchronously on subscribe, then only when the value changes.
+- Calling the returned function unsubscribes. Calling it again does nothing.
+- On Samsung Internet the appearance is detected again every 2 seconds while a subscription is active.
+- After the last unsubscribe, no listener or timer is left.
+- An error thrown by one callback does not stop the others. It is thrown again asynchronously and shows in the
+  console.
 
 ## Notes
 
-- **`value` is read fresh on every access.** Nothing is cached between reads, so it is
-  always current even with no subscribers.
-- **No preference reads as `'light'`.** A browser that understands
-  `prefers-color-scheme` but has no preference set (`no-preference`) resolves to
-  `'light'`, matching how the platform itself renders. `'unknown'` is reserved for
-  environments that cannot answer at all.
-- **Samsung Internet is probed, not queried.** Its forced dark mode darkens pages
-  regardless of what the media query reports, so on Samsung Internet the kit draws a 1×1
-  white SVG to a canvas and reads the pixel back — anything but pure white means the
-  engine is darkening the page. The probe image decodes asynchronously, so for a moment
-  after first use the media query answers instead; subscribers are notified as soon as the
-  probe is ready. If the canvas cannot be read, the media query stays in charge.
-- **Safe to import during server-side rendering.** The media query and the probe are
-  created on first use, not at import. Under Node `value` is `'unknown'`, and `subscribe`
-  calls back once with `'unknown'` and never again.
-- **The singleton is frozen.** Assigning to any member is a no-op (and throws in strict
-  mode).
-- **`.default` in CJS/UMD** is a consequence of keeping both a default and named
-  exports.
+- The appearance is detected again on every access to `value`, with or without subscribers.
+- A browser with `prefers-color-scheme` and no preference set (`no-preference`) returns `'light'`. `'unknown'`
+  is returned only where the appearance cannot be detected.
+- On Samsung Internet, `value` comes from forced dark mode detection, whatever `prefers-color-scheme` says:
+  `'dark'` while forced dark mode darkens the page, `'light'` otherwise.
+  - Right after first use, until the detection is ready, `value` follows `prefers-color-scheme`. Subscribers
+    are called when the detected value differs from `prefers-color-scheme`.
+  - Where a Content Security Policy restricts `img-src` or `default-src`, add `data:` to it. Without it, forced
+    dark mode is not detected, `value` follows `prefers-color-scheme`, and the browser logs a policy violation.
+  - Samsung Internet is detected from the `navigator.userAgent` read when the module loads. Setting
+    `PlatformKit.userAgent` in the page's own web-platform-kit does not change the Samsung Internet detection.
+- Importing does not throw in Node or during server-side rendering. There, `value` is `'unknown'`, and
+  `subscribe` calls back once with `'unknown'` and never again.
+- When the module loads in a browser, the web-platform-kit bundled in this package reads
+  `navigator.userAgent` and, on Chromium browsers in a secure context (HTTPS), calls
+  `navigator.userAgentData.getHighEntropyValues()`. The media query and forced dark mode detection start on
+  first use.
+- `AppearanceKit` is frozen. Assigning to a member changes nothing, and throws in strict mode.
 
 ## Browser support
 
-Runs down to **IE 9**. Reading the appearance needs `prefers-color-scheme` (Chrome 76,
-Safari 12.1, Firefox 67, Samsung Internet 12); older engines — and every version of IE —
-report `'unknown'`.
+Runs down to **IE 9**.
+
+| Browser | `value` |
+| --- | --- |
+| Chrome 76+, Edge 79+, Firefox 67+, Safari 12.1+, iOS Safari 13+, Opera 62+ | `'light'` or `'dark'` from `prefers-color-scheme` |
+| Samsung Internet | Forced dark mode detection · before it is ready or where it cannot run: `prefers-color-scheme` from 14.2, `'unknown'` before |
+| Older browsers, IE 9–11, Node | `'unknown'` |
+
+Changes reach subscribers in Safari 12.1–13 and iOS Safari 13 too, whose `MediaQueryList` has no
+`addEventListener`.
+
+Versions are from MDN's browser-compat-data.

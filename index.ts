@@ -28,7 +28,7 @@ interface Subscription {
 }
 
 /**
- * The resolved colour scheme: `'light'`, `'dark'`, or `'unknown'` when it cannot be determined.
+ * The resolved color scheme: `'light'`, `'dark'`, or `'unknown'` when it cannot be determined.
  */
 export type Appearances = 'unknown' | 'light' | 'dark';
 export declare type AppearanceSubscriber = (appearance: Appearances) => void;
@@ -38,13 +38,16 @@ export declare type AppearanceUnsubscribe = () => void;
  * Resolves the user's light / dark appearance and reports every change.
  *
  * Reads `prefers-color-scheme` through `matchMedia`, and on Samsung Internet — whose
- * forced dark mode recolours pages without touching the media query — probes the
+ * forced dark mode recolors pages without touching the media query — probes the
  * rendering engine directly instead.
  *
  * @remarks
- * Nothing is read at import: the media query and the engine probe are created on first
- * use, so the module is safe to load during server-side rendering, where `value` is
- * `'unknown'`.
+ * The media query and the engine probe are created on first use, so importing during
+ * server-side rendering does not throw; `value` is `'unknown'` there. The bundled kits do
+ * run at import: web-platform-kit reads `navigator.userAgent` and calls
+ * `navigator.userAgentData.getHighEntropyValues()` where it exists, and web-event-kit adds
+ * and removes a test listener on a document fragment. Samsung Internet is told from that
+ * user agent; a page's own `PlatformKit.userAgent` does not reach the bundled copy.
  *
  * @example
  * ```ts
@@ -73,9 +76,9 @@ export interface AppearanceKitInstance {
      * The current appearance: `'light'`, `'dark'`, or `'unknown'`.
      *
      * @remarks
-     * Read fresh on every access. A browser that recognises the media query but reports no
+     * Read fresh on every access. A browser that understands the media query but reports no
      * preference resolves to `'light'`. On Samsung Internet the engine probe decides, so a
-     * page recoloured by its forced dark mode reads `'dark'` even though the media query says
+     * page recolored by its forced dark mode reads `'dark'` even though the media query says
      * otherwise; until the probe image has decoded (a moment after first use) the media query
      * answers instead.
      */
@@ -99,7 +102,7 @@ export interface AppearanceKitInstance {
 
 const PREFERS_DARK_QUERY: string = '(prefers-color-scheme: dark)';
 const UNSUPPORTED_MEDIA: string = 'not all';
-// A 1×1 white SVG. Samsung Internet's forced dark mode recolours images it draws, so a pixel that comes back anything but pure white means the engine is darkening the page.
+// A 1×1 white SVG. Samsung Internet's forced dark mode recolors images it draws, so a pixel that comes back anything but pure white means the engine is darkening the page.
 const SVG_PIXEL_DATA_URL: string = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0wIDBoMXYxSDB6Ii8+PC9zdmc+';
 const ENGINE_POLLING_INTERVAL: number = 2000;
 const NOOP: () => void = function (): void {
